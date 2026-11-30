@@ -173,40 +173,47 @@ describe('createInterfaze authentication', () => {
     },
   );
 
-  it.each([
-    {
-      name: 'no Authorization header without a key',
-      apiKey: undefined,
-      expected: null,
-    },
-    {
-      name: 'the key with a key',
-      apiKey: EXPLICIT_KEY,
-      expected: `Bearer ${EXPLICIT_KEY}`,
-    },
-  ])(
-    'treats a blank caller Authorization header as unset: sends $name',
-    async ({ apiKey, expected }) => {
+  it.each(
+    HEADER_SOURCES.flatMap(source => [
+      {
+        source,
+        name: 'no Authorization header without a key',
+        apiKey: undefined,
+        expected: null,
+      },
+      {
+        source,
+        name: 'the key with a key',
+        apiKey: EXPLICIT_KEY,
+        expected: `Bearer ${EXPLICIT_KEY}`,
+      },
+    ]),
+  )(
+    'treats a blank $source Authorization header as unset: sends $name',
+    async ({ source, apiKey, expected }) => {
+      const headers = { Authorization: BLANK_KEY };
       const fetch = succeed();
-      await run(
-        createInterfaze({
-          apiKey,
-          fetch,
-          headers: { Authorization: BLANK_KEY },
-        })('interfaze'),
-      );
+      const model = createInterfaze({
+        apiKey,
+        fetch,
+        ...(source === 'default' ? { headers } : {}),
+      })('interfaze');
+      await run(model, source === 'per-request' ? { headers } : {});
 
       expect(sentAuthorizations(fetch)).toEqual([expected]);
     },
   );
 
-  it('sends no Authorization header for a blank per-request header without a key', async () => {
+  it('keeps a default Authorization header when the per-request one is blank', async () => {
     const fetch = succeed();
-    await run(createInterfaze({ fetch })('interfaze'), {
-      headers: { Authorization: BLANK_KEY },
-    });
+    const model = createInterfaze({
+      apiKey: EXPLICIT_KEY,
+      fetch,
+      headers: { authorization: CUSTOM_AUTHORIZATION },
+    })('interfaze');
+    await run(model, { headers: { Authorization: BLANK_KEY } });
 
-    expect(sentAuthorizations(fetch)).toEqual([null]);
+    expect(sentAuthorizations(fetch)).toEqual([CUSTOM_AUTHORIZATION]);
   });
 
   it('throws the keyless daily limit after one request, without a wait', async () => {

@@ -180,6 +180,12 @@ const withoutBlankAuthorization = (
     ),
   );
 
+// Last spelling wins, as in the AI SDK's `normalizeHeaders`.
+const authorizationOf = (headers: Record<string, string>): string | undefined =>
+  Object.entries(headers)
+    .filter(([name]) => name.toLowerCase() === 'authorization')
+    .at(-1)?.[1];
+
 // Browser workers define `importScripts`. Cloudflare Workers define
 // `WorkerGlobalScope` but not `importScripts`, and they stay keyless.
 const isBrowserRuntime = (): boolean =>
@@ -206,13 +212,17 @@ const warnKeyless = (): void => {
  * merge and silently replace anything the provider configured.
  * It also refuses a keyless request in a browser page or a browser worker.
  */
-function withInterfazeFetch(base?: FetchFunction): FetchFunction {
+function withInterfazeFetch(
+  base: FetchFunction | undefined,
+  providerAuthorization: () => string | undefined,
+): FetchFunction {
   return async (input, init) => {
-    const { authorization, ...rest } = withUserAgentSuffix(
+    const { authorization: merged, ...rest } = withUserAgentSuffix(
       init?.headers ?? {},
       `@interfaze-ai/ai-sdk/${VERSION}`,
     );
-    const headers = nonBlank(authorization) ? { ...rest, authorization } : rest;
+    const authorization = nonBlank(merged) ? merged : providerAuthorization();
+    const headers = authorization ? { ...rest, authorization } : rest;
     if (!headers.authorization && isBrowserRuntime()) {
       throw new LoadAPIKeyError({
         message:
@@ -266,7 +276,9 @@ export function createInterfaze(
       provider: `interfaze.chat`,
       url: ({ path }) => `${baseURL}${path}`,
       headers: getHeaders,
-      fetch: withInterfazeFetch(options.fetch),
+      fetch: withInterfazeFetch(options.fetch, () =>
+        authorizationOf(getHeaders()),
+      ),
       errorStructure: interfazeErrorStructure,
       supportsStructuredOutputs: true,
       // Interfaze only sends the streaming usage frame when include_usage is set.
