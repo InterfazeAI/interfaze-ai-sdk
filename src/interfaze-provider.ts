@@ -58,8 +58,7 @@ const HTTPS_URL = /^https:\/\/.+$/;
 const HTTP_TOO_MANY_REQUESTS = 429;
 const KEYLESS_DAILY_LIMIT_CODE = 'keyless_daily_limit_exceeded';
 
-// A keyless daily limit lasts for hours, so a retry cannot succeed. Every
-// other error keeps the default retry rule of `APICallError`.
+// A keyless daily limit lasts for hours, so only it opts out of `APICallError`'s retry rule.
 const isRetryableResponse = (
   response: Response,
   error?: InterfazeErrorData,
@@ -156,10 +155,7 @@ export interface InterfazeProvider extends ProviderV4 {
 const nonBlank = (value: string | undefined): string | undefined =>
   value?.trim() || undefined;
 
-/**
- * Resolves the API key: a nonblank `apiKey` wins over a nonblank
- * `INTERFAZE_API_KEY`. Runtimes without `process` have no environment key.
- */
+// A nonblank `apiKey` wins over a nonblank `INTERFAZE_API_KEY`.
 const resolveApiKey = (apiKey: string | undefined): string | undefined =>
   nonBlank(apiKey) ??
   nonBlank(
@@ -186,8 +182,7 @@ const authorizationOf = (headers: Record<string, string>): string | undefined =>
     .filter(([name]) => name.toLowerCase() === 'authorization')
     .at(-1)?.[1];
 
-// Browser workers define `importScripts`. Cloudflare Workers define
-// `WorkerGlobalScope` but not `importScripts`, and they stay keyless.
+// `importScripts` marks browser workers; Cloudflare Workers lack it and stay keyless.
 const isBrowserRuntime = (): boolean =>
   'document' in globalThis ||
   typeof Reflect.get(globalThis, 'importScripts') === 'function';
@@ -195,23 +190,15 @@ const isBrowserRuntime = (): boolean =>
 const KEYLESS_WARNING =
   'Interfaze SDK is running in keyless mode. For higher rate limits, get an API key at https://interfaze.ai/dashboard.';
 
-// Records whether this process has shown the keyless warning.
 const keylessWarning = { shown: false };
 
-// Warns at the first keyless request of the process.
 const warnKeyless = (): void => {
   if (keylessWarning.shown) return;
   keylessWarning.shown = true;
   console.warn(KEYLESS_WARNING);
 };
 
-/**
- * Wraps `fetch` at send time. It appends this package's user-agent token.
- * Putting the token in the provider's static headers does not work: the AI SDK
- * core sets its own `user-agent` on the per-call headers, which win the header
- * merge and silently replace anything the provider configured.
- * It also refuses a keyless request in a browser page or a browser worker.
- */
+// Runs at send time because the AI SDK's per-call `user-agent` replaces any provider-level one.
 function withInterfazeFetch(
   base: FetchFunction | undefined,
   providerAuthorization: () => string | undefined,
@@ -256,8 +243,7 @@ export function createInterfaze(
   options: InterfazeProviderSettings = {},
 ): InterfazeProvider {
   const baseURL = withoutTrailingSlash(options.baseURL ?? INTERFAZE_BASE_URL);
-  // Resolves the key for each request. A caller `Authorization` header in
-  // `headers` or in the per-request headers replaces the key header.
+  // A caller `Authorization` header, default or per-request, replaces the key header.
   const getHeaders = () => {
     const apiKey = resolveApiKey(options.apiKey);
     return {
