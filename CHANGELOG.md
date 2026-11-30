@@ -19,7 +19,7 @@ All notable changes to `@interfaze-ai/ai-sdk` are documented here. The format fo
 - Without a key, browsers (a global `document`) and browser workers (a global `importScripts`) throw `LoadAPIKeyError` before the provider sends a request. Cloudflare Workers and Vercel Edge stay keyless. The check does not depend on `process`, so a bundler's `process` polyfill does not change it. A key or an `Authorization` header skips the check.
 - An empty or whitespace-only `apiKey` falls back to `INTERFAZE_API_KEY`, and an empty or whitespace-only `INTERFAZE_API_KEY` counts as unset. Neither sends an empty `Bearer` header.
 
-## [1.0.3]
+## [1.0.5]
 
 Moves the documented call surface onto the AI SDK v7 APIs, hardens the file-part
 sentinel, and adds CI guards so neither can drift again.

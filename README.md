@@ -26,7 +26,7 @@ const interfaze = createInterfaze();
 
 See [Try Interfaze without an API key](https://interfaze.ai/docs#try-interfaze-without-an-api-key) for the limits and rules.
 
-Keyless access needs a release of `@interfaze-ai/ai-sdk` later than 1.0.3.
+Keyless access needs a release of `@interfaze-ai/ai-sdk` later than 1.0.5.
 
 ## Setup
 
