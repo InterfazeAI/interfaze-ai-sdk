@@ -15,7 +15,7 @@ concurrency:
 jobs:
   live-qa:
     name: live QA (text · streaming · structured · tools · multimodal · guardrails)
-    runs-on: ubuntu-latest
+    runs-on: warp-ubuntu-latest-x64-2x
     steps:
       - uses: actions/checkout@v5
       - uses: pnpm/action-setup@v4
